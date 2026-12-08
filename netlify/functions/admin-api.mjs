@@ -3,7 +3,8 @@ import { purgeCache } from '@netlify/cache';
 import {
   readIndex, getArticle, saveArticle, deleteArticle, markFbSeen, media, newId, slugify, CATEGORIES,
 } from '../lib/store.mjs';
-import { env, adminUsers, safeEqual, createSession, sessionCookie, requireAdmin, readSession, json } from '../lib/auth.mjs';
+import { env, adminUsers, safeEqual, createSession, sessionCookie, requireAdmin, readSession, json, signToken, verifyToken } from '../lib/auth.mjs';
+import * as fb from '../lib/facebook.mjs';
 
 const STATUSES = ['draft', 'pending', 'published', 'rejected'];
 
@@ -82,12 +83,10 @@ function normalise(input, prev, user) {
 
 // ---------------- Facebook (Graph API) ------------------------------------
 async function fetchFacebook() {
-  const token = env('FB_PAGE_TOKEN');
-  const pageId = env('FB_PAGE_ID');
-  if (!token || !pageId) {
-    return { error: 'Facebook belum dikonfigurasi. Tetapkan FB_PAGE_ID dan FB_PAGE_TOKEN dalam Netlify.' };
-  }
-  const ver = env('FB_GRAPH_VERSION', 'v23.0');
+  const creds = await fb.pageCredentials();
+  if (!creds) return { error: 'Facebook belum disambungkan. Pergi ke Tetapan → Sambung dengan Facebook.' };
+  const { token, pageId } = creds;
+  const ver = fb.graphVersion();
   const keywords = env('FB_KEYWORDS', 'Sukri Omar,Ustaz Sukri,Mohamed Sukri,USO,Ketua Pemuda PAS Selangor,Ketua Dewan Pemuda PAS Negeri Selangor')
     .split(',').map((k) => k.trim().toLowerCase()).filter(Boolean);
   const fields = 'id,message,created_time,permalink_url,full_picture';
@@ -99,7 +98,10 @@ async function fetchFacebook() {
   for (let pageNo = 0; pageNo < 4 && next && found.length < 5; pageNo++) {
     const r = await fetch(next);
     const data = await r.json();
-    if (!r.ok) return { error: 'Ralat Facebook: ' + (data?.error?.message || r.status) };
+    if (!r.ok) {
+      const expired = data?.error?.code === 190;
+      return { error: expired ? 'Token Facebook telah tamat atau dibatalkan. Sila sambung semula di Tetapan.' : 'Ralat Facebook: ' + (data?.error?.message || r.status) };
+    }
     for (const p of data.data || []) {
       scanned++;
       const msg = (p.message || '').trim();
@@ -153,13 +155,61 @@ export default async (req) => {
     return json({
       user: s.u,
       categories: CATEGORIES,
-      config: { ai: !!env('ANTHROPIC_API_KEY'), facebook: !!(env('FB_PAGE_ID') && env('FB_PAGE_TOKEN')) },
+      config: { ai: !!env('ANTHROPIC_API_KEY'), facebook: (await fb.connectionStatus()).connected, fbApp: fb.appConfigured() },
     });
+  }
+
+  if (route === 'fb/callback' && method === 'GET') {
+    const back = (q) => Response.redirect(url.origin + '/admin/#/tetapan?fb=' + q, 302);
+    const st = await verifyToken(url.searchParams.get('state'));
+    if (!st || st.purpose !== 'fb-oauth') return back('ralat-state');
+    if (url.searchParams.get('error')) return back('dibatalkan');
+    try {
+      const userToken = await fb.exchangeCode(url.origin, url.searchParams.get('code') || '');
+      const r = await fb.ingestToken(userToken, st.by);
+      return back(r.connected ? 'ok' : 'pilih');
+    } catch (e) {
+      console.error('fb callback', e.message);
+      return back('ralat-' + encodeURIComponent(e.message.slice(0, 120)));
+    }
   }
 
   const s = await requireAdmin(req);
   if (s instanceof Response) return s;
   const user = s.u;
+
+  // ---- Facebook connection ----
+  if (route === 'fb/status' && method === 'GET') {
+    return json({ ...(await fb.connectionStatus()), appConfigured: fb.appConfigured(), pending: await fb.pendingPages(), redirectUri: url.origin + '/api/admin/fb/callback', scopes: fb.SCOPES });
+  }
+  if (route === 'fb/connect' && method === 'GET') {
+    if (!fb.appConfigured()) return json({ error: 'FB_APP_ID dan FB_APP_SECRET belum ditetapkan.' }, 400);
+    const state = await signToken({ purpose: 'fb-oauth', by: user }, 0.25);
+    return Response.redirect(fb.loginUrl(url.origin, state), 302);
+  }
+  if (route === 'fb/token' && method === 'POST') {
+    const { token = '' } = await req.json().catch(() => ({}));
+    if (String(token).trim().length < 20) return json({ error: 'Token tidak sah.' }, 400);
+    try { return json(await fb.ingestToken(String(token).trim(), user)); }
+    catch (e) { return json({ error: 'Facebook menolak token: ' + e.message }, 400); }
+  }
+  if (route === 'fb/select' && method === 'POST') {
+    const { pageId } = await req.json().catch(() => ({}));
+    try { return json(await fb.selectPage(pageId, user)); }
+    catch (e) { return json({ error: e.message }, 400); }
+  }
+  if (route === 'fb/disconnect' && method === 'POST') {
+    await fb.disconnect();
+    return json({ ok: true });
+  }
+  if (route === 'fb/test' && method === 'POST') {
+    const c = await fb.pageCredentials();
+    if (!c) return json({ error: 'Belum disambungkan.' }, 400);
+    const r = await fetch(`https://graph.facebook.com/${fb.graphVersion()}/${encodeURIComponent(c.pageId)}/posts?fields=id,message,created_time&limit=3&access_token=${encodeURIComponent(c.token)}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return json({ error: 'Ralat Facebook: ' + (d?.error?.message || r.status) }, 400);
+    return json({ ok: true, posts: (d.data || []).map((p) => ({ at: p.created_time, text: (p.message || '').slice(0, 140) })) });
+  }
 
   // GET /articles
   if (route === 'articles' && method === 'GET') {

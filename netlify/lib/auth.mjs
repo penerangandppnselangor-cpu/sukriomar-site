@@ -49,17 +49,16 @@ export async function safeEqual(a, b) {
   return d === 0;
 }
 
-export async function createSession(user, hours = 12) {
-  const payload = b64url(enc.encode(JSON.stringify({ u: user, exp: Date.now() + hours * 3600e3 })));
+/** Sign an object with an expiry; returns "payload.signature". */
+export async function signToken(data, hours) {
+  const payload = b64url(enc.encode(JSON.stringify({ ...data, exp: Date.now() + hours * 3600e3 })));
   const sig = b64url(await crypto.subtle.sign('HMAC', await secretKey(), enc.encode(payload)));
   return `${payload}.${sig}`;
 }
 
-export async function readSession(req) {
-  const cookie = req.headers.get('cookie') || '';
-  const m = cookie.match(/(?:^|;\s*)so_admin=([^;]+)/);
-  if (!m) return null;
-  const [payload, sig] = m[1].split('.');
+/** Verify a token from signToken; returns its data or null. */
+export async function verifyToken(token) {
+  const [payload, sig] = String(token || '').split('.');
   if (!payload || !sig) return null;
   try {
     const ok = await crypto.subtle.verify('HMAC', await secretKey(), fromB64url(sig), enc.encode(payload));
@@ -70,6 +69,15 @@ export async function readSession(req) {
   } catch {
     return null;
   }
+}
+
+export const createSession = (user, hours = 12) => signToken({ u: user }, hours);
+
+export async function readSession(req) {
+  const cookie = req.headers.get('cookie') || '';
+  const m = cookie.match(/(?:^|;\s*)so_admin=([^;]+)/);
+  const data = m ? await verifyToken(m[1]) : null;
+  return data && data.u && !data.purpose ? data : null;
 }
 
 export const sessionCookie = (token, maxAge = 12 * 3600) =>

@@ -585,7 +585,7 @@ ${backup && backup.savedAt > (a.updatedAt ? Date.parse(a.updatedAt) : 0) ? `<div
 <div class="imp">
   <div class="panel"><h3>Facebook Dewan Pemuda PAS Selangor</h3><div class="pb" style="padding-top:14px">
     <p style="color:var(--mute)">Tarik <b>5 hantaran terkini</b> yang menyebut Ustaz Sukri Omar, kemudian AI menulis semula setiap satu sebagai laporan berita lengkap dengan tag & SEO. Hasilnya masuk ke <b>Semakan</b> untuk anda lulus atau padam.</p>
-    ${!cfg.facebook ? '<div class="note">Facebook belum dikonfigurasi. Lihat <a href="#/tetapan">Tetapan</a>.</div>' : ''}
+    ${!cfg.facebook ? '<div class="note">Facebook belum disambungkan. <a href="#/tetapan">Sambung di Tetapan →</a></div>' : ''}
     ${!cfg.ai ? '<div class="note">Kunci AI (ANTHROPIC_API_KEY) belum ditetapkan. Lihat <a href="#/tetapan">Tetapan</a>.</div>' : ''}
     <button class="btn p" id="fbGo" style="margin-top:16px;padding:12px 18px"${!cfg.facebook || !cfg.ai ? ' disabled' : ''}>⚡ Tarik & tulis semula 5 hantaran terkini</button>
     <div id="jobs" style="margin-top:16px"></div>
@@ -654,14 +654,56 @@ ${backup && backup.savedAt > (a.updatedAt ? Date.parse(a.updatedAt) : 0) ? `<div
   }
 
   // --------------------------------------------------------------- settings
-  function viewSettings() {
+  async function viewSettings(query) {
     const c = STATE.config;
+    const OK = 'background:var(--acc-l);border-color:#a7f3d0;color:#065f46';
     const row = (ok, name, desc) => `<div class="cfg"><div><b>${name}</b><div class="hint">${desc}</div></div><span class="pill ${ok ? 'published' : 'rejected'}">${ok ? 'Aktif' : 'Belum ditetapkan'}</span></div>`;
+    let fbs = {};
+    try { fbs = await api('fb/status'); } catch (e) { fbs = { error: e.message }; }
+    const msgs = { ok: ['ok', 'Facebook berjaya disambungkan ✓'], pilih: ['ok', 'Pilih Page yang hendak disambungkan.'], dibatalkan: ['err', 'Sambungan dibatalkan di Facebook.'], 'ralat-state': ['err', 'Sesi sambungan tamat. Sila cuba lagi.'] };
+    const q = new URLSearchParams(query || '').get('fb');
+    const banner = q ? (msgs[q] || ['err', 'Ralat Facebook: ' + q.replace(/^ralat-/, '')]) : null;
+    const scopes = (fbs.scopes || []).map((x) => '<code>' + esc(x) + '</code>').join(', ');
+
+    const connected = `
+  <p>Disambungkan ke Page <b>${esc(fbs.pageName || fbs.pageId || '')}</b> <span class="hint">(ID ${esc(fbs.pageId || '')})</span>${fbs.connectedAt ? `<br><span class="hint">oleh ${esc(fbs.by || '—')} pada ${fmt(fbs.connectedAt)}</span>` : ''}${fbs.source === 'env' ? '<br><span class="hint">Ditetapkan melalui FB_PAGE_ID / FB_PAGE_TOKEN di Netlify.</span>' : ''}</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="fbTest">Uji sambungan</button>${fbs.source !== 'env' ? '<a class="btn" href="/api/admin/fb/connect">Sambung semula</a><button class="btn danger" id="fbOff">Putuskan</button>' : ''}</div>
+  <div id="fbTestOut" style="margin-top:12px"></div>`;
+
+    const pick = fbs.pending && fbs.pending.length
+      ? `<p><b>Pilih Page untuk disambungkan:</b></p><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px">${fbs.pending.map((x) => `<button class="btn" data-page="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`
+      : '';
+
+    const connectBtn = `
+    <p style="color:var(--mute)">Klik butang di bawah, log masuk Facebook sebagai <b>admin Page Pemuda PAS Selangor</b>, pilih Page tersebut dan benarkan akses. Token Page kekal (tidak tamat tempoh) akan disimpan secara automatik di pelayan.</p>
+    <a class="btn p" href="/api/admin/fb/connect" style="display:inline-block;margin-top:14px;padding:12px 18px">Sambung dengan Facebook</a>`;
+
+    const setup = `
+    <p style="color:var(--mute)">Persediaan sekali sahaja (±5 minit), dibuat oleh admin Page:</p>
+    <ol style="margin:10px 0 0 20px;line-height:1.9;color:#334155">
+      <li>Buka <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener" style="color:var(--blue)">developers.facebook.com/apps</a> → <b>Create App</b>. Pilih kegunaan yang memberi akses kandungan Page / <b>Facebook Login</b>. Biarkan app dalam mod <b>Development</b> — App Review tidak diperlukan kerana anda admin app dan Page.</li>
+      <li>Produk <b>Facebook Login</b> → Settings → <b>Valid OAuth Redirect URIs</b>:<br><code id="ruri">${esc(fbs.redirectUri || '')}</code> <button class="btn sm" id="cpR">Salin</button></li>
+      <li>App settings → Basic: salin <b>App ID</b> dan <b>App Secret</b>.</li>
+      <li>Netlify → Site configuration → Environment variables: tambah <code>FB_APP_ID</code> dan <code>FB_APP_SECRET</code>, kemudian deploy semula.</li>
+      <li>Kembali ke halaman ini dan klik <b>Sambung dengan Facebook</b>.</li>
+    </ol>`;
+
+    const paste = `
+  <details style="margin-top:18px"><summary style="cursor:pointer;font-weight:600">Cara alternatif: tampal token dari Graph API Explorer</summary>
+    <p class="hint" style="margin:8px 0">developers.facebook.com/tools/explorer → pilih app anda → <b>Get User Access Token</b> dengan kebenaran ${scopes} → salin token dan tampal di sini. Jika FB_APP_ID/SECRET ditetapkan, token ditukar kepada token Page kekal secara automatik; jika tidak, ia tamat dalam beberapa jam.</p>
+    <div style="display:flex;gap:8px"><input class="in" id="fbTok" type="password" placeholder="EAAB…" autocomplete="off"><button class="btn dark" id="fbTokGo">Sambung</button></div>
+  </details>`;
+
     shell('settings', 'Tetapan', '', `
-<div class="panel" style="max-width:820px"><h3>Konfigurasi (Netlify → Site configuration → Environment variables)</h3><div class="pb">
+${banner ? `<div class="note" style="max-width:820px;margin-bottom:16px;${banner[0] === 'ok' ? OK : ''}">${esc(banner[1])}</div>` : ''}
+<div class="panel" style="max-width:820px"><h3>Sambungan Facebook — Page Pemuda PAS Selangor <span class="pill ${fbs.connected ? 'published' : 'rejected'}" style="margin-left:8px">${fbs.connected ? 'Disambungkan' : 'Belum disambungkan'}</span></h3><div class="pb" style="padding-top:14px">
+${fbs.connected ? connected : pick + (fbs.appConfigured ? connectBtn : setup) + paste}
+</div></div>
+
+<div class="panel" style="max-width:820px;margin-top:18px"><h3>Konfigurasi (Netlify → Environment variables)</h3><div class="pb">
   ${row(true, 'ADMIN_PASSWORD / ADMIN_USERS', 'Log masuk editorial. ADMIN_USERS membolehkan beberapa editor: <code>nama:katalaluan,nama2:katalaluan2</code>')}
-  ${row(c.ai, 'ANTHROPIC_API_KEY', 'Kunci API Claude untuk menulis semula hantaran sebagai berita. Dapatkan di console.anthropic.com → API Keys.')}
-  ${row(c.facebook, 'FB_PAGE_ID + FB_PAGE_TOKEN', 'ID Page Facebook Dewan Pemuda PAS Selangor dan Page Access Token jangka panjang (kebenaran <code>pages_read_engagement</code>, <code>pages_read_user_content</code>).')}
+  ${row(c.ai, 'ANTHROPIC_API_KEY', 'Kunci API Claude untuk menulis semula hantaran sebagai berita.')}
+  ${row(c.fbApp, 'FB_APP_ID + FB_APP_SECRET', 'App Meta untuk butang "Sambung dengan Facebook".')}
   <div class="cfg"><div><b>FB_KEYWORDS</b> <span class="hint">(pilihan)</span><div class="hint">Kata kunci penapis hantaran, dipisah koma. Lalai: Sukri Omar, Ustaz Sukri, Mohamed Sukri, USO, Ketua Pemuda PAS Selangor…</div></div></div>
 </div></div>
 <div class="panel" style="max-width:820px;margin-top:18px"><h3>Pautan SEO</h3><div class="pb">
@@ -670,6 +712,29 @@ ${backup && backup.savedAt > (a.updatedAt ? Date.parse(a.updatedAt) : 0) ? `<div
   <div class="cfg"><span>Suapan RSS</span><a href="/berita/feed.xml" target="_blank">${esc(SITE)}/berita/feed.xml</a></div>
   <p class="hint" style="margin-top:10px">Hantar kedua-dua peta laman di Google Search Console → Sitemaps.</p>
 </div></div>`);
+
+    const after = async (r) => {
+      toast(r.connected ? 'Facebook disambungkan ✓ ' + (r.pageName || '') : r.choose ? 'Pilih Page' : 'Sambungan diputuskan');
+      const me = await api('me').catch(() => null);
+      if (me && me.config) STATE.config = me.config;
+      history.replaceState(null, '', '#/tetapan');
+      viewSettings('');
+    };
+    if ($('#cpR')) $('#cpR').onclick = () => navigator.clipboard.writeText($('#ruri').textContent).then(() => toast('Disalin'));
+    $$('[data-page]').forEach((b) => (b.onclick = async () => { try { after(await api('fb/select', { method: 'POST', body: { pageId: b.dataset.page } })); } catch (e) { toast(e.message, true); } }));
+    if ($('#fbTokGo')) $('#fbTokGo').onclick = async () => {
+      const t = $('#fbTok').value.trim(); if (!t) return;
+      $('#fbTokGo').disabled = true;
+      try { after(await api('fb/token', { method: 'POST', body: { token: t } })); } catch (e) { toast(e.message, true); $('#fbTokGo').disabled = false; }
+    };
+    if ($('#fbOff')) $('#fbOff').onclick = async () => { if (!confirm('Putuskan sambungan Facebook?')) return; await api('fb/disconnect', { method: 'POST' }); after({ connected: false }); };
+    if ($('#fbTest')) $('#fbTest').onclick = async () => {
+      $('#fbTestOut').innerHTML = '<span class="hint">Menguji…</span>';
+      try {
+        const d = await api('fb/test', { method: 'POST' });
+        $('#fbTestOut').innerHTML = `<div class="note" style="${OK}">Berjaya. ${d.posts.length} hantaran terkini:<br>${d.posts.map((x) => '• ' + fmt(x.at) + ' — ' + (esc(x.text) || '(tiada teks)')).join('<br>')}</div>`;
+      } catch (e) { $('#fbTestOut').innerHTML = `<div class="note">${esc(e.message)}</div>`; }
+    };
   }
 
   // ----------------------------------------------------------------- router
@@ -681,7 +746,7 @@ ${backup && backup.savedAt > (a.updatedAt ? Date.parse(a.updatedAt) : 0) ? `<div
   async function route() {
     if (leaveGuard && leaveGuard() && !confirm('Perubahan belum disimpan. Tinggalkan halaman?')) { history.replaceState(null, '', lastHash); return; }
     keyHandler = null; leaveGuard = null; lastHash = location.hash;
-    const h = location.hash.replace(/^#/, '') || '/';
+    const [h, query] = (location.hash.replace(/^#/, '') || '/').split('?');
     if (!STATE.user && h !== '/login') { location.hash = '#/login'; return; }
     if (h === '/login') return STATE.user ? (location.hash = '#/') : viewLogin();
     try {
@@ -690,7 +755,7 @@ ${backup && backup.savedAt > (a.updatedAt ? Date.parse(a.updatedAt) : 0) ? `<div
       else if (h === '/baru') await viewEditor(null);
       else if (h.startsWith('/edit/')) await viewEditor(h.slice(6));
       else if (h === '/import') viewImport();
-      else if (h === '/tetapan') viewSettings();
+      else if (h === '/tetapan') await viewSettings(query);
       else location.hash = '#/';
     } catch (e) { toast(e.message, true); }
     window.scrollTo(0, 0);

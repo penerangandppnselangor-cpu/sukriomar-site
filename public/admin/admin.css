@@ -176,3 +176,4 @@ code{background:#eef1f5;padding:1px 6px;border-radius:5px;font-size:12.5px}
 
 @media (max-width:1100px){.ed{grid-template-columns:1fr}.ed-side{position:static;max-height:none}.rv-card,.imp{grid-template-columns:1fr}.rv-art{border-right:0;border-bottom:1px solid var(--line)}}
 @media (max-width:800px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}.side .brand,.side .sep,.side .foot{display:none}.page,.topbar{padding-left:16px;padding-right:16px}.ed-main{padding:20px}.stats{grid-template-columns:1fr 1fr}.list .hide-m{display:none}.rt-bar{top:0}}
+.cfg .pill{align-self:center;white-space:nowrap;flex:none}
