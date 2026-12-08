@@ -10,6 +10,6 @@
     "@netlify/blobs": "^11.1.12",
     "@netlify/cache": "^4.2.2",
     "@netlify/functions": "^6.2.0",
-    "sanitize-html": "^2.18.2"
+    "sanitize-html": "2.17.0"
   }
 }
