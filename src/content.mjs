@@ -29,7 +29,8 @@ export const LANGS = {
       'Laman rasmi Ustaz Mohamed Sukri Omar — Ketua Dewan Pemuda PAS Negeri Selangor dan Yang Dipertua PAS Kawasan Shah Alam. Ilmuwan, pemimpin muda dan suara generasi baharu Selangor.',
     keywords:
       'Sukri Omar, Ustaz Sukri Omar, Mohamed Sukri Omar, Pemuda PAS Selangor, Dewan Pemuda PAS Selangor, PAS Shah Alam, Perikatan Nasional Selangor, pemimpin muda Selangor',
-    nav: { about: 'Profil', journey: 'Perjalanan', education: 'Akademik', vision: 'Agenda', contact: 'Hubungi' },
+    nav: { about: 'Profil', journey: 'Perjalanan', education: 'Akademik', vision: 'Agenda', news: 'Berita', contact: 'Hubungi' },
+    news: { kicker: 'Berita Terkini', title: 'Dari lapangan, untuk rakyat', all: 'Semua berita →', read: 'min bacaan' },
     hero: {
       eyebrow: 'Ketua Dewan Pemuda PAS Negeri Selangor',
       title1: 'Ilmu. Integriti.',
@@ -126,7 +127,8 @@ export const LANGS = {
       'Official site of Ustaz Mohamed Sukri Omar — Chief of the Selangor PAS Youth Wing and Head of PAS Shah Alam Division. Scholar, young leader and a voice for the next generation of Selangor.',
     keywords:
       'Sukri Omar, Ustaz Sukri Omar, Mohamed Sukri Omar, Selangor PAS Youth, PAS Youth Selangor chief, PAS Shah Alam, Perikatan Nasional Selangor, young Malaysian leader',
-    nav: { about: 'Profile', journey: 'Journey', education: 'Academia', vision: 'Agenda', contact: 'Contact' },
+    nav: { about: 'Profile', journey: 'Journey', education: 'Academia', vision: 'Agenda', news: 'News', contact: 'Contact' },
+    news: { kicker: 'Latest News', title: 'From the ground, for the people', all: 'All news (in Malay) →', read: 'min read' },
     hero: {
       eyebrow: 'Chief, Selangor PAS Youth Wing',
       title1: 'Knowledge. Integrity.',

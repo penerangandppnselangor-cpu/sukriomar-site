@@ -116,6 +116,8 @@ function render(code) {
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="${SITE.images.hero}.webp" type="image/webp">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/news.css">
+<link rel="alternate" type="application/rss+xml" title="Berita Ustaz Sukri Omar" href="${SITE.url}/berita/feed.xml">
 <script type="application/ld+json">${jsonLd(code, L)}</script>
 </head>
 <body>
@@ -132,6 +134,7 @@ function render(code) {
         <li><a href="#perjalanan">${N.journey}</a></li>
         <li><a href="#akademik">${N.education}</a></li>
         <li><a href="#agenda">${N.vision}</a></li>
+        <li><a href="/berita">${N.news}</a></li>
         <li><a href="#hubungi">${N.contact}</a></li>
       </ul>
     </nav>
@@ -229,6 +232,16 @@ function render(code) {
     </div>
   </section>
 
+  <section class="s" id="berita-terkini" hidden>
+    <div class="wrap">
+      <div class="latest-head">
+        <div><p class="kicker">${L.news.kicker}</p><h2>${L.news.title}</h2></div>
+        <a class="btn s" href="/berita">${L.news.all}</a>
+      </div>
+      <div class="ngrid" id="latest"></div>
+    </div>
+  </section>
+
   <section class="s contact grid-bg" id="hubungi" style="background:var(--bg2)">
     <div class="wrap">
       <p class="kicker">${L.contact.kicker}</p>
@@ -255,6 +268,12 @@ function render(code) {
   b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)});
   n.addEventListener('click',function(e){if(e.target.tagName==='A'){n.classList.remove('open');b.setAttribute('aria-expanded',false)}});
   document.querySelectorAll('[data-lang]').forEach(function(a){a.addEventListener('click',function(){try{localStorage.setItem('lang',a.dataset.lang)}catch(e){}})});
+  fetch('/api/latest?n=3').then(function(r){return r.ok?r.json():[]}).then(function(items){
+    if(!items.length)return;
+    var esc=function(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+    document.getElementById('latest').innerHTML=items.map(function(a){return '<article class="ncard"><a class="nimg" href="/berita/'+esc(a.slug)+'">'+(a.cover?'<img src="'+esc(a.cover)+'" alt="'+esc(a.coverAlt||a.title)+'" loading="lazy">':'<span class="ph">SO</span>')+'</a><div class="nbody"><span class="ncat">'+esc(a.category)+'</span><h3><a href="/berita/'+esc(a.slug)+'">'+esc(a.title)+'</a></h3><p>'+esc(a.excerpt)+'</p><div class="nmeta">'+new Date(a.publishedAt).toLocaleDateString('${code === 'ms' ? 'ms-MY' : 'en-MY'}',{day:'numeric',month:'long',year:'numeric'})+' · '+Math.max(1,Math.round((a.words||0)/200))+' ${L.news.read}</div></div></article>'}).join('');
+    document.getElementById('berita-terkini').hidden=false;
+  }).catch(function(){});
   if('IntersectionObserver' in window){
     var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
     document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)});
@@ -273,21 +292,5 @@ cpSync('src/styles.css', OUT + '/styles.css');
 writeFileSync(OUT + '/index.html', render('ms'));
 writeFileSync(OUT + '/en/index.html', render('en'));
 
-const alt = `
-    <xhtml:link rel="alternate" hreflang="ms" href="${abs('/')}"/>
-    <xhtml:link rel="alternate" hreflang="en" href="${abs('/en/')}"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="${abs('/')}"/>`;
-writeFileSync(OUT + '/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url>
-    <loc>${abs('/')}</loc><lastmod>${today}</lastmod><priority>1.0</priority>${alt}
-    <image:image><image:loc>${abs(SITE.images.hero + '.jpg')}</image:loc></image:image>
-  </url>
-  <url>
-    <loc>${abs('/en/')}</loc><lastmod>${today}</lastmod><priority>0.9</priority>${alt}
-    <image:image><image:loc>${abs(SITE.images.hero + '.jpg')}</image:loc></image:image>
-  </url>
-</urlset>
-`);
-writeFileSync(OUT + '/robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${abs('/sitemap.xml')}\n`);
+writeFileSync(OUT + '/robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /berita/pratonton/\n\nSitemap: ${abs('/sitemap.xml')}\nSitemap: ${abs('/sitemap-news.xml')}\n`);
 console.log('Built ->', OUT);

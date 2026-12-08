@@ -1,0 +1,15 @@
+{
+  "name": "sukriomar-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@netlify/blobs": "^11.1.12",
+    "@netlify/cache": "^4.2.2",
+    "@netlify/functions": "^6.2.0",
+    "sanitize-html": "^2.18.2"
+  }
+}
