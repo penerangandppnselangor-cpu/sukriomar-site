@@ -9,4 +9,4 @@ Bilingual (BM / EN) personal branding site for Ustaz Mohamed Sukri Omar.
 
 Build locally: `node build.mjs`. Netlify runs it automatically (see `netlify.toml`).
 
-To swap the hero photo, replace `public/images/sukri-omar-hero.webp` and `.jpg` (950×850).
+To swap the hero photo, replace `public/images/sukri-omar-hero.webp` and `.jpg` (960×1091, portrait).

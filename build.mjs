@@ -159,7 +159,7 @@ function render(code) {
       </div>
       <div class="portrait">
         <div class="frame">
-        ${pic(SITE.images.hero, L.heroAlt, 950, 850, true)}
+        ${pic(SITE.images.hero, L.heroAlt, 960, 1091, true)}
         </div>
         <div class="chip a"><i></i>${code === 'ms' ? 'Ketua Pemuda PAS Selangor' : 'Selangor PAS Youth Chief'}</div>
         <div class="chip b">${L.hero.badge}</div>
@@ -219,7 +219,7 @@ function render(code) {
   <section class="s" style="padding-top:0">
     <div class="wrap">
       <div class="voice reveal">
-        ${pic(SITE.images.speaking, L.voice.alt, 1070, 747, false)}
+        ${pic(SITE.images.speaking, L.voice.alt, 1200, 840, false)}
         <div class="tx">
           <p class="kicker">${L.voice.kicker}</p>
           <h2>${L.voice.title}</h2>

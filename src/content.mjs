@@ -101,7 +101,7 @@ export const LANGS = {
       kicker: 'Suara Pemuda',
       title: 'Lantang, berprinsip, dekat dengan rakyat',
       p: 'Dari pentas ceramah hingga ke ruang digital, Ustaz Sukri Omar konsisten menyuarakan isu-isu rakyat Selangor dan aspirasi generasi muda dengan tegas dan beradab.',
-      alt: 'Ustaz Sukri Omar berucap di hadapan hadirin',
+      alt: 'Ustaz Sukri Omar menyampaikan ucapan',
     },
     contact: {
       kicker: 'Hubungi',
@@ -198,7 +198,7 @@ export const LANGS = {
       kicker: 'Voice of the Youth',
       title: 'Outspoken, principled, close to the people',
       p: 'From the lecture stage to digital platforms, Ustaz Sukri Omar consistently speaks up on the issues facing Selangor and the aspirations of its young people — firmly and with courtesy.',
-      alt: 'Ustaz Sukri Omar addressing an audience',
+      alt: 'Ustaz Sukri Omar delivering a speech',
     },
     contact: {
       kicker: 'Contact',
