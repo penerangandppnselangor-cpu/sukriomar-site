@@ -2,8 +2,11 @@
   command = "node build.mjs"
   publish = "dist"
 
+[functions]
+  node_bundler = "esbuild"
+
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
 # Redirect the Netlify subdomain and any http/www variants to the canonical domain
 [[redirects]]
